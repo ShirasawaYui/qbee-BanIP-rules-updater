@@ -3,4 +3,5 @@ releases/
 *.py[cod]
 .venv/
 .env
+.workbuddy/
 *.tmp
