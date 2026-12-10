@@ -9,6 +9,11 @@ Accepted input forms (IPv4 and IPv6 are both supported):
 The output is the exact union of both inputs. Overlapping, contained, duplicate,
 and directly adjacent ranges are combined without adding any addresses that
 were absent from the inputs.
+
+Every output line uses the ``start-end`` range syntax required by qBittorrent's
+IP filter parser. A single address is written with identical endpoints
+(e.g. ``192.0.2.1-192.0.2.1``); qBittorrent accepts neither bare addresses nor
+CIDR notation such as ``192.0.2.1/32``.
 """
 
 from __future__ import annotations
@@ -156,9 +161,12 @@ def address_count(ranges: Iterable[IPRange]) -> int:
 
 
 def format_range(item: IPRange) -> str:
+    # qBittorrent's IP filter parser requires a '-' on every line. A bare
+    # address (or CIDR such as /32) is reported as "malformed" and dropped.
+    # A single host is therefore emitted as an equal-endpoint range.
     first = _format_address(item.first, item.version)
     if item.first == item.last:
-        return first
+        return f"{first}-{first}"
     return f"{first}-{_format_address(item.last, item.version)}"
 
 
