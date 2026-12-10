@@ -5,3 +5,7 @@ releases/
 .env
 .workbuddy/
 *.tmp
+# 抓取与合并的生成产物
+/BTN.txt
+/DamnYou.txt
+/Ban.dat
