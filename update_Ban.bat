@@ -9,6 +9,11 @@ call :find_python || (
     exit /b 1
 )
 
+rem GitHub-only proxy channel: process env inherited by scrapers; no system proxy / TUN change.
+rem Set QBEE_GITHUB_PROXY=none (or direct) before launch to disable.
+if not defined QBEE_GITHUB_PROXY set "QBEE_GITHUB_PROXY=http://127.0.0.1:2434"
+echo GitHub proxy channel: %QBEE_GITHUB_PROXY% (process only; system proxy untouched)
+
 :make_status_dir
 set "STATUS_DIR=%TEMP%\update_Ban_%RANDOM%_%RANDOM%_%RANDOM%"
 if exist "%STATUS_DIR%" goto make_status_dir

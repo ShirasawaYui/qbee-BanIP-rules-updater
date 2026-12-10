@@ -8,6 +8,7 @@
 - 从 [BTN-Collected-Rules](https://github.com/PBH-BTN/BTN-Collected-Rules) 下载规则，移除注释和空行，生成 `BTN.txt`。
 - 识别 IPv4/IPv6 单地址、CIDR 和起止范围；精确计算两个来源的并集，去除重复、包含、重叠和相邻区间，生成 `Ban.dat`。
 - 通过 `update_Ban.bat` 并行抓取两个来源；只有两个抓取任务都成功时才执行合并，避免用不完整数据覆盖输出。
+- GitHub 源走进程级显式代理通道（默认 `http://127.0.0.1:2434`），不需要系统代理或 TUN；腾讯文档抓取不受影响。
 
 ## 环境
 
@@ -42,7 +43,29 @@ python merge_Ban.py
 python merge_Ban.py first.txt second.txt --output custom-Ban.dat
 ```
 
-抓取脚本支持 `--url`、`--output` 和 `--timeout` 参数；使用 `--help` 查看完整说明。
+抓取脚本支持 `--url`、`--output` 和 `--timeout` 参数；`scrape_BTN.py` 另有 `--proxy` / `--no-proxy`，使用 `--help` 查看完整说明。
+
+## GitHub 代理通道
+
+GitHub 源默认经 `http://127.0.0.1:2434` 抓取。通道只写入更新脚本进程的环境变量 `QBEE_GITHUB_PROXY`，由 `scrape_BTN.py` 单独使用；不会改动系统代理、浏览器代理或 TUN 设置，也不会影响腾讯文档抓取。启动时控制台会显示当前通道。
+
+覆盖或关闭方式（任选其一）：
+
+```powershell
+# 临时换端口/地址
+$env:QBEE_GITHUB_PROXY = 'http://127.0.0.1:7890'
+.\update_Ban.ps1 -NoPause
+
+# 直接调用抓取脚本时指定
+python scrape_BTN.py --proxy http://127.0.0.1:7890 --verbose
+
+# 关闭代理、直连 GitHub
+python scrape_BTN.py --no-proxy --verbose
+# 或
+.\update_Ban.ps1 -Proxy none -NoPause
+```
+
+`--proxy` 也接受 `host:port` 写法；`none` / `direct` / `off` 表示直连。代理不可达时会快速失败并给出提示，不会长时间卡在 GFW 连接上。本地回环地址自动绕过代理，方便离线测试。
 
 ## 测试
 

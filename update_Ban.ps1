@@ -1,5 +1,8 @@
 ﻿#Requires -Version 5.1
-param([switch]$NoPause)
+param(
+    [switch]$NoPause,
+    [string]$Proxy = $env:QBEE_GITHUB_PROXY
+)
 <#
     update_Ban.ps1 —— update_Ban.bat 的 PowerShell 转写版
 
@@ -28,6 +31,11 @@ param([switch]$NoPause)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+
+# GitHub 专用代理通道：只写入本进程环境供抓取子进程继承，不改系统代理或 TUN。
+# 传 -Proxy none（或预先设 QBEE_GITHUB_PROXY=none）即可关闭；退出时恢复原值。
+if ([string]::IsNullOrWhiteSpace($Proxy)) { $Proxy = 'http://127.0.0.1:2434' }
+$priorProxy = $env:QBEE_GITHUB_PROXY
 
 function Find-Python {
     <# 复刻 :find_python：环境变量优先 → .venv → PATH → codex-runtimes 缓存 #>
@@ -174,6 +182,8 @@ function Invoke-Main {
 # --- 入口：单一退出点 + finally 保证收尾 ---
 $script:FinalExit = 1
 try {
+    $env:QBEE_GITHUB_PROXY = $Proxy
+    Write-Host "GitHub proxy channel: $Proxy (process only; system proxy untouched)"
     $py = Find-Python
     if (-not $py) {
         throw 'Python 3 was not found. Set PYTHON_EXE, add Python to PATH, or create .venv.'
@@ -185,10 +195,19 @@ catch {
     $script:FinalExit = 1
 }
 finally {
+    # 恢复调用前的代理环境，避免把临时通道泄漏到当前 PowerShell 会话
+    if ($null -eq $priorProxy) {
+        Remove-Item Env:QBEE_GITHUB_PROXY -ErrorAction SilentlyContinue
+    } else {
+        $env:QBEE_GITHUB_PROXY = $priorProxy
+    }
+
     # 清理临时日志（尽力而为）
-    Get-ChildItem -LiteralPath $env:TEMP -Filter 'update_Ban_*_*.log' -ErrorAction SilentlyContinue |
-        Where-Object { $_.LastWriteTime -gt (Get-Date).AddHours(-2) } |
-        Remove-Item -Force -ErrorAction SilentlyContinue
+    $oldLogs = Get-ChildItem -LiteralPath $env:TEMP -Filter 'update_Ban_*_*.log' -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -gt (Get-Date).AddHours(-2) }
+    foreach ($oldLog in $oldLogs) {
+        Remove-Item -LiteralPath $oldLog.FullName -Force -ErrorAction SilentlyContinue
+    }
 
     # 双击/右键运行时窗口不再一闪而过；自动化调用传 -NoPause 跳过
     if (-not $NoPause) {
